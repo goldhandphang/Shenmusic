@@ -1,0 +1,51 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
+
+      - name: Create signing key
+        run: |
+          [ -f app/putar.keystore ] || keytool -genkeypair -keystore app/putar.keystore -storepass putar123 -keypass putar123 -alias putar -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Putar, O=Putar, C=ID"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle assembleDebug
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Putar.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Putar-APK
+          path: Putar.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Putar build ${{ github.run_number }}
+          files: Putar.apk
